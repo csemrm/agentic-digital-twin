@@ -1,5 +1,7 @@
 # Final Project Report: Agentic Digital Twin for Shop-Floor Performance
 
+**Team:** Shukria Mahzooz, Sarabjot Singh Saini, Jaskaran Singh, Prabhjot Singh Saini, Md Mostafizur Rahman. Presentation sections (deck slides): Mahzooz 1-5 (problem, research questions, principle); Saini (Sarabjot) 6-10 (twin, pipeline, safety layer, novelty); Singh 11-15 (experiment design, RQ1, RQ2, evaluation); Saini (Prabhjot) 16-20 (human gate, baselines, novelty); Rahman 21-25 (dashboard, limitations, future work, conclusions).
+
 **Results basis:** real LLM run, `gpt-4.1-mini` (OpenAI Chat Completions, JSON mode, default sampling), 10 seeds per cell, generated 2026-11-15. Source data: `results_real/` (`runs.csv`, `gate_reviews.csv`, `summary_by_system*.csv`, `plots/`, `run_meta.json`). The mock-mode results in `results/` and `docs/RESULTS.md` validate the pipeline only and are **not** used for any claim below.
 
 ---

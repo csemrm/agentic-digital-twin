@@ -22,7 +22,8 @@ const CONTENT_W = PAGE_W - 2 * MARGIN; // 9720 DXA
 
 const TITLE = "Agentic Digital Twin for Shop-Floor Performance";
 const SUBTITLE = "Final Project Report";
-const AUTHOR = "Mostafizur Rahman";
+const TEAM = ["Shukria Mahzooz", "Sarabjot Singh Saini", "Jaskaran Singh", "Prabhjot Singh Saini", "Md Mostafizur Rahman"];
+const AUTHOR = TEAM.join(", ");
 const DATE = "November 17, 2026";
 
 // ---------- inline markdown -> runs ----------
@@ -241,8 +242,8 @@ const cover = [
     children: [new TextRun({ text: TITLE, font: FONT, size: 60, bold: true, color: NAVY })] }),
   new Paragraph({ spacing: { after: 1400 },
     children: [new TextRun({ text: "A multi-agent LLM system that verifies fixes in a digital twin before recommending them to a human supervisor", font: FONT, size: 26, color: GREY })] }),
-  new Paragraph({ spacing: { after: 60 }, children: [new TextRun({ text: "Author", font: FONT, size: 18, bold: true, color: ACCENT, allCaps: true })] }),
-  new Paragraph({ spacing: { after: 200 }, children: [new TextRun({ text: AUTHOR, font: FONT, size: 24, color: "262626" })] }),
+  new Paragraph({ spacing: { after: 60 }, children: [new TextRun({ text: "Team", font: FONT, size: 18, bold: true, color: ACCENT, allCaps: true })] }),
+  ...TEAM.map((name, i) => new Paragraph({ spacing: { after: i === TEAM.length - 1 ? 200 : 20 }, children: [new TextRun({ text: name, font: FONT, size: 24, color: "262626" })] })),
   new Paragraph({ spacing: { after: 60 }, children: [new TextRun({ text: "Date", font: FONT, size: 18, bold: true, color: ACCENT, allCaps: true })] }),
   new Paragraph({ spacing: { after: 200 }, children: [new TextRun({ text: DATE, font: FONT, size: 24, color: "262626" })] }),
   new Paragraph({ spacing: { after: 60 }, children: [new TextRun({ text: "Evaluation basis", font: FONT, size: 18, bold: true, color: ACCENT, allCaps: true })] }),
