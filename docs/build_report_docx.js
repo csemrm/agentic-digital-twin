@@ -25,6 +25,8 @@ const SUBTITLE = "Final Project Report";
 const TEAM = ["Shukria Mahzooz", "Sarabjot Singh Saini", "Jaskaran Singh", "Prabhjot Singh Saini", "Md Mostafizur Rahman"];
 const AUTHOR = TEAM.join(", ");
 const DATE = "December 1, 2026";
+const COURSE = "CS582 Agentic AI, Fall 2026";
+const INSTRUCTOR = "Professor Emdad Khan";
 
 // ---------- inline markdown -> runs ----------
 function runs(text, base = {}) {
@@ -232,7 +234,7 @@ for (let bi = 0; bi < blocks.length; bi++) {
 
 // ---------- cover page ----------
 const cover = [
-  new Paragraph({ spacing: { before: 2600, after: 0 }, children: [] }),
+  new Paragraph({ spacing: { before: 1500, after: 0 }, children: [] }),
   new Paragraph({
     spacing: { after: 160 },
     border: { top: { style: BorderStyle.SINGLE, size: 24, color: ACCENT, space: 14 } },
@@ -242,6 +244,10 @@ const cover = [
     children: [new TextRun({ text: TITLE, font: FONT, size: 60, bold: true, color: NAVY })] }),
   new Paragraph({ spacing: { after: 1400 },
     children: [new TextRun({ text: "A multi-agent LLM system that verifies fixes in a digital twin before recommending them to a human supervisor", font: FONT, size: 26, color: GREY })] }),
+  new Paragraph({ spacing: { after: 60 }, children: [new TextRun({ text: "Course", font: FONT, size: 18, bold: true, color: ACCENT, allCaps: true })] }),
+  new Paragraph({ spacing: { after: 200 }, children: [new TextRun({ text: COURSE, font: FONT, size: 24, color: "262626" })] }),
+  new Paragraph({ spacing: { after: 60 }, children: [new TextRun({ text: "Instructor", font: FONT, size: 18, bold: true, color: ACCENT, allCaps: true })] }),
+  new Paragraph({ spacing: { after: 200 }, children: [new TextRun({ text: INSTRUCTOR, font: FONT, size: 24, color: "262626" })] }),
   new Paragraph({ spacing: { after: 60 }, children: [new TextRun({ text: "Team", font: FONT, size: 18, bold: true, color: ACCENT, allCaps: true })] }),
   ...TEAM.map((name, i) => new Paragraph({ spacing: { after: i === TEAM.length - 1 ? 200 : 20 }, children: [new TextRun({ text: name, font: FONT, size: 24, color: "262626" })] })),
   new Paragraph({ spacing: { after: 60 }, children: [new TextRun({ text: "Date", font: FONT, size: 18, bold: true, color: ACCENT, allCaps: true })] }),
