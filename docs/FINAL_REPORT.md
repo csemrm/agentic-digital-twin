@@ -95,6 +95,9 @@ START -> monitor -> diagnosis -+-> (fault none) -------------------------> final
                      +---- re-diagnose (gate rejected) ---------------+
                             (cap: 3 diagnosis rounds -> finalize)
 ```
+
+![Figure 3.1. Agent graph: LLM roles (green), statistical Simulation test (amber), human gate (navy) and deterministic steps (grey). Dashed arrows are the re-diagnosis loops, capped at 3 diagnosis rounds.](figures/agent_graph.png)
+
 1. **Monitor** reads one simulated shift (KPIs plus event summary, never the scenario label) and flags anomalies.
 2. **Diagnosis** names bottleneck station and fault type with explanation and confidence; after a rejection it receives feedback and must revise.
 3. **Simulation** validates LLM-proposed candidates (up to 5), runs each valid one over 8 seeded replications paired with the unmodified line, and passes only fixes with mean gain >= 2% and one-sided paired t-test p < 0.05. Only the top passing fix is recommended.
