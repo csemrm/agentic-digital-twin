@@ -1,5 +1,7 @@
 # Final Project Report: Agentic Digital Twin for Shop-Floor Performance
 
+**Team:** Shukria Mahzooz, Sarabjot Singh Saini, Jaskaran Singh, Prabhjot Singh Saini, Md Mostafizur Rahman. Presentation sections (deck slides): Mahzooz 1-5 (problem, research questions, principle); Saini (Sarabjot) 6-10 (twin, pipeline, safety layer, novelty); Singh 11-15 (experiment design, RQ1, RQ2, evaluation); Saini (Prabhjot) 16-20 (human gate, baselines, novelty); Rahman 21-25 (dashboard, limitations, future work, conclusions).
+
 **Results basis:** real LLM run, `gpt-4.1-mini` (OpenAI Chat Completions, JSON mode, default sampling), 10 seeds per cell, generated 2026-11-15. Source data: `results_real/` (`runs.csv`, `gate_reviews.csv`, `summary_by_system*.csv`, `plots/`, `run_meta.json`). The mock-mode results in `results/` and `docs/RESULTS.md` validate the pipeline only and are **not** used for any claim below.
 
 ---
@@ -16,6 +18,30 @@ Headline findings (real LLM, fault scenarios, 10 seeds):
 4. **The LLM is not what produces the gain.** Exhaustive non-LLM twin search (`twin_search`) gained more throughput than multi-agent (17.7% vs 12.3%, paired difference -5.35 pp, CI [-6.76, -3.95]), and a simple Theory-of-Constraints heuristic matched it statistically (13.5% vs 12.3%). What the multi-agent system adds is a diagnosis and a human-readable explanation, plus lower cost per run in twin simulations.
 
 All findings are inside the simulation. The twin is also the world and the verifier, so there is no sim-to-real gap. See Limitations (section 9).
+
+### 1.1 Novelty and contributions
+
+The novelty is in the **verification loop, the gate, and the evaluation design**. It is not in the LLM: finding 4 above shows the LLM is not what produces the throughput gain. Novelty claims are relative to the three related works discussed below (ReAct, Xia et al. 2023, shielding) and are not a survey of the field.
+
+**Positioning.** Prior work treats the twin as a source of knowledge or treats safety as a constraint check. This project makes the twin a statistical verifier that every fix must pass before a person sees it.
+
+| Approach | What it does | Limit this project addresses |
+|---|---|---|
+| ReAct-style agents (Yao et al., ICLR 2023) | Reason and act with free-form tool calls | Plans are not tested before use |
+| LLM agents plus a digital twin (Xia et al., 2023) | The twin is a knowledge source the agents read to control equipment | The twin does not check that a proposed change improves output |
+| Shielding (Alshiekh et al., AAAI 2018) | Blocks actions that break a specification | A valid action can still lower throughput |
+| **This project** | Typed actions only, and the twin must prove a gain before a person sees the fix | See contributions below |
+
+**Contributions**
+
+1. **Twin as verifier, not knowledge source.** A candidate fix reaches the supervisor only if it passes a statistical test in the twin: 8 seeded replications paired by common random numbers with the unmodified line, mean gain >= 2%, one-sided paired t-test p < 0.05. This adds a performance check that a pure constraint filter cannot give (section 3.4). With real-LLM agents it removed ineffective fixes (0% vs 40% without it) and false alarms on the healthy line (0% vs 100%), for a paired gain of +4.28 pp (CI [+2.75, +5.94]) (section 7, RQ2).
+2. **Typed-action safety layer in front of the verifier.** Agents can only propose three constrained action types. Invalid proposals are rejected with a logged reason and never simulated or applied. Every system, baseline and the gate goes through the same validator, so comparisons are like for like (section 3.3).
+3. **Independent gate, tested against forged evidence.** A gate that trusts presented twin numbers falls from 100% to 63% catch rate when those numbers are forged. A gate that ignores the evidence and re-simulates on its own seeds (3000+) holds 100% in every system, at a cost of 2 x `n_reps` extra twin runs per review, and leaves the gain of twin-verified systems unchanged (section 6.7).
+4. **Evaluation where no step marks its own homework.** Four disjoint seed ranges (observe 1..N, Simulation agent 1000+, scoring 2000+, independent gate 3000+) so agents never see the seeds that score them. Six systems, including two strong non-LLM baselines (Theory-of-Constraints heuristic, exhaustive twin search) and two ablations, over 1,800 real-LLM pipeline runs with 95% CIs and paired bootstrap differences (section 5).
+5. **A stress harness for the human gate.** Bad recommendations (invalid and harmful-but-valid) are injected at a controlled rate, paired across systems, so gate catch rate can be measured per cause rather than assumed (section 6.6).
+6. **An honest negative result.** Verified multi-agent LLM supervision does not beat exhaustive twin search on this testbed (12.3% vs 17.7%, paired difference -5.35 pp, CI [-6.76, -3.95]), is statistically indistinguishable from a Theory-of-Constraints heuristic (13.5%), and shows no detectable diagnosis advantage over a single agent (RQ1, CI [-10, +20] pp) at about 2.7x the tokens. The strong baselines are what exposed this, and the report keeps it. What the LLM adds is a diagnosis and a readable explanation (4.30/5 vs 2.08 for `twin_search`, judge not yet human-validated) at about 3 LLM calls per run instead of about 496 twin simulations. The result also locates the bottleneck: the proposer's 5-candidate shortlist, not the twin, limits the multi-agent gain (section 7).
+
+**What is not claimed as novel.** SimPy discrete-event simulation, LangGraph orchestration, paired t-tests, Wilson and bootstrap CIs, and Theory-of-Constraints rules are all existing techniques used as-is. The result is a synthetic five-scenario study with a simulated supervisor and a twin that is also the world, so it says nothing yet about sim-to-real transfer (section 9).
 
 ---
 
@@ -69,6 +95,9 @@ START -> monitor -> diagnosis -+-> (fault none) -------------------------> final
                      +---- re-diagnose (gate rejected) ---------------+
                             (cap: 3 diagnosis rounds -> finalize)
 ```
+
+![Figure 3.1. Agent graph: LLM roles (green), statistical Simulation test (amber), human gate (navy) and deterministic steps (grey). Dashed arrows are the re-diagnosis loops, capped at 3 diagnosis rounds.](figures/agent_graph.png)
+
 1. **Monitor** reads one simulated shift (KPIs plus event summary, never the scenario label) and flags anomalies.
 2. **Diagnosis** names bottleneck station and fault type with explanation and confidence; after a rejection it receives feedback and must revise.
 3. **Simulation** validates LLM-proposed candidates (up to 5), runs each valid one over 8 seeded replications paired with the unmodified line, and passes only fixes with mean gain >= 2% and one-sided paired t-test p < 0.05. Only the top passing fix is recommended.
@@ -85,6 +114,55 @@ Streamlit supervisor UI: runs the pipeline to the gate, shows KPIs, findings, ca
 
 ### 3.7 LLM layer
 Disk cache keyed by (model, system prompt, user prompt), token counting, exponential-backoff retries (1, 2, 4, 8 s), one JSON repair re-ask. Provider selected explicitly: Anthropic by default when a key is set, OpenAI only with `LLM_PROVIDER=openai`. A "step" is one LLM call including cache hits and repair re-asks. Mock mode (rule-based) is used by the test suite and is labelled MOCK everywhere.
+
+### 3.8 Software architecture (layers)
+
+| Layer | Package | Responsibility |
+|---|---|---|
+| Twin | `src/twin` | SimPy discrete-event model of the 5-station line; seeded RNG streams per station and purpose; KPI snapshots and event log |
+| Scenarios | `src/scenarios` | Five configured lines, each with hidden `GroundTruth(station, fault_type)` |
+| Actions | `src/actions` | Typed action schema and `validate_and_apply`; the only way any component changes a line configuration |
+| Agents | `src/agents` | LangGraph pipeline: Monitor, Diagnosis, Candidates (LLM roles), Simulation (statistical), Gate, apply, finalize |
+| Baselines | `src/baselines` | `rule_based`, `toc_heuristic`, `twin_search`, `single_agent`; all use the same validator and gate |
+| Evaluation | `src/eval` | Experiment runner, metrics, confidence intervals, plots, report generator, LLM judge |
+| Dashboard | `src/dashboard` | Streamlit supervisor UI; pauses at the gate and resumes on the human decision |
+
+Design choices and why:
+- **Agents propose, rules and statistics decide.** The LLM never changes the line. Its output is parsed into a typed action, validated against the current configuration, and only then simulated. This removes a whole class of free-form LLM failures.
+- **The Simulation step is not an LLM.** Verification must not inherit the proposer's errors, so it is a deterministic procedure over seeded replications.
+- **State is plain dicts** with reducer-merged `trace`, `gate_log`, `diagnoses` and `action_rejections`, so the graph checkpoints cleanly. `interrupt_before=["gate"]` pauses the run for a human and `submit_human_decision` resumes it.
+- **Agents never see ground truth.** `observe()` exposes only the standards and measured KPIs and events.
+- **One validator for everyone.** Baselines and the gate call the same `validate_and_apply` and the same gate review, so differences between systems come from the decision logic, not from different safety rules.
+
+### 3.9 Algorithms
+
+The system combines five techniques. The first four are existing methods used as-is; the contribution is how they are combined (section 1.1).
+
+**A. Discrete-event simulation of the line.** The line is a serial queue network. Each station pulls from the upstream buffer, processes for a random service time, and pushes downstream, blocking when the buffer after it is full. Stations with a failure model alternate between up and down using MTBF/MTTR draws. Each station and purpose has its own seeded RNG stream, so two configurations run on the same seed share **common random numbers**. The model is checked against analytic effective-capacity bounds (+3% tolerance) and Little's law (5% tolerance).
+
+**B. Paired-replication hypothesis test (the verification step).** Implemented in `src/agents/simulation.py` (`evaluate_candidate`):
+
+```
+validate_and_apply(candidate, config)           # reject invalid actions, log the reason
+base = throughput of unchanged line on seeds 1000 .. 1000+n_reps-1
+new  = throughput of modified line on the SAME seeds
+diff = new - base
+gain_pct = 100 * mean(diff) / mean(base)
+p = one-sided paired t-test, H1: new > base
+passed = (gain_pct >= 2.0) and (p < 0.05)       # n_reps = 8
+```
+
+Pairing by seed cancels most run-to-run noise (breakdown timing), so 8 replications are enough to detect a few percent of gain. Passed fixes are ranked by gain and only the best goes to the gate. If nothing passes, the case returns to Diagnosis. No multiple-comparison correction is applied across candidates; this is documented, and it is why lucky winners can appear as ineffective fixes when scored on independent seeds (section 9).
+
+**C. LLM diagnosis and candidate proposal.** Monitor, Diagnosis and Candidates are prompted LLM roles with JSON output. After a gate rejection or a "no viable fix" round, a `feedback` list is passed to Diagnosis, which must revise, and to Candidates, which skips already-tried actions. The loop is capped at 3 diagnosis rounds (a round with no verified fix also counts). In mock mode these roles are rule-based handlers, used only for tests.
+
+**D. Gate decision.** `SimulatedApprover` approves iff the *presented* twin gain is at least the threshold; without twin evidence it can only check constraint validity. `IndependentApprover` ignores presented evidence, validates the action, and re-runs algorithm B on its own seeds (3000+), deciding on that result alone.
+
+**E. Evaluation statistics.** Every fix is scored on independent replications (seeds 2000+, 20 replications). Proportions use Wilson 95% intervals; means use t-intervals; differences between systems use a paired bootstrap (2000 resamples) over the 40 fault (scenario, seed) pairs.
+
+**Baseline algorithms.** `rule_based`: highest busy fraction, add 3 buffer slots. `toc_heuristic`: Theory-of-Constraints rules on observed KPIs (constraint = highest utilization plus downtime; rebalance if cycle time is above 1.15x standard, else change maintenance if downtime exceeds 8%, else add a buffer), with thresholds fixed a priori. `twin_search`: enumerate a grid of every valid action (about 496 simulations per run) and offer verified fixes best-first.
+
+**Memory.** The system has short-term, within-run memory only (the `feedback` list and the LangGraph checkpoint used in human-in-the-loop mode). Nothing carries over between runs. Cross-run memory is a possible extension (section 10); any such memory must store observed KPIs and measured outcomes, never scenario labels.
 
 ---
 
@@ -287,3 +365,53 @@ Verification state at the time of writing: full suite 161 passed on `main` (2026
 | Mock-mode results (pipeline check only) | `results/`, `docs/RESULTS.md` |
 | Paper skeleton | `paper/` (`main.tex`, `make_tables.py`, `refs.bib`, `generated/`) |
 | This report | `docs/FINAL_REPORT.md` |
+
+---
+
+## Appendix A. Architecture and algorithm: questions and answers
+
+**What is the architecture in one paragraph?** A SimPy digital twin of a five-station line produces KPIs. A LangGraph state machine runs Monitor, Diagnosis and Candidates (LLM roles), then a statistical Simulation step, then a human gate. The gate approves or rejects the single best verified fix; rejection returns to Diagnosis with feedback, up to three rounds. Agents can only propose three typed actions, each checked by a validator (section 3.8).
+
+**What is the core algorithm?** Paired-replication hypothesis testing. A fix passes if the mean throughput gain over the unchanged line is at least 2% and a one-sided paired t-test gives p < 0.05, using 8 replications on identical seeds (section 3.9, B).
+
+**Why pair the replications?** Both configurations use the same seeds (common random numbers), so noise such as breakdown timing cancels in the difference. This gives a tight comparison with few runs.
+
+**Why not trust the LLM directly?** An LLM can sound confident and propose a fix that does nothing. Without simulation, the same agents applied an ineffective fix in 40% of runs and acted on the healthy line in 100% of runs; with simulation, 0% and 0% (section 7, RQ2).
+
+**Why is the Simulation step not an LLM?** Verification must not inherit the proposer's errors. It is a deterministic procedure over seeded replications.
+
+**How do you avoid overfitting the test seeds?** Four disjoint seed ranges: observation 1..N, Simulation agent 1000+, scoring 2000+, independent gate 3000+. Agents never see the seeds that score them.
+
+**Is there a multiple-comparison problem?** Yes. No correction is applied when several candidates are tested, matching the pipeline and `twin_search`. Lucky winners show up as ineffective fixes when scored on independent seeds. This is a stated limitation (section 9).
+
+**How is diagnosis correctness measured?** Each scenario has hidden ground truth (for example, station 4 breakdowns). Agents never see it, and tests assert that the label matches analytic effective capacity. Bottleneck accuracy compares the first diagnosis with that label; on the healthy line, reporting no fault is correct.
+
+**Is multi-agent better than a single agent?** Not shown. 80.0% vs 75.0% bottleneck accuracy, paired difference +5.0 pp, CI [-10, +20], at about 2.7x the tokens (section 7, RQ1).
+
+**Does it beat simple baselines?** No on throughput. Exhaustive twin search gains 17.7% and the Theory-of-Constraints heuristic 13.5%, against 12.3% for multi-agent. What the LLM adds is a diagnosis and a readable explanation at about 3 calls per run instead of about 496 simulations (section 7).
+
+**What does the gate add over the validator?** The validator catches invalid actions. Only twin evidence lets the gate catch harmful-but-valid fixes (100% with evidence, 0% without). With forged evidence a trusting gate falls to 63%; an independent re-simulating gate holds 100% (sections 6.6, 6.7).
+
+**Why typed actions?** They prevent free-form LLM output from changing the line. AddBuffer, RebalanceTask and ChangeMaintenance each have hard limits, enforced by Pydantic models with `extra="forbid"` and constraint checks against the current configuration.
+
+**Why LangGraph?** State is plain dicts, so it checkpoints. `interrupt_before=["gate"]` pauses for a human and resumes on their decision.
+
+**How is the twin validated?** Tests compare it with analytic capacity bounds (+3%) and Little's law (5%); tolerances are in `docs/ASSUMPTIONS.md`.
+
+**Does the system have memory?** Short-term only: the within-run `feedback` list and the checkpoint for human-in-the-loop mode. Nothing persists between runs (section 3.9).
+
+**What is the biggest limitation?** The twin is both the world and the verifier, so there is no sim-to-real gap. The supervisor is simulated, there are five synthetic scenarios with 10 seeds each, and only one model (`gpt-4.1-mini`) was run (section 9).
+
+### Key numbers
+
+| Item | Value |
+|---|---|
+| Line | 5 stations, about 410 units per 8 h shift |
+| Scenarios / systems / seeds | 5 / 6 / 10 per cell |
+| Runs | 300 per experiment, 1,800 in total |
+| Pass test | gain >= 2% and p < 0.05, 8 replications |
+| Diagnosis round cap | 3 |
+| LLM | `gpt-4.1-mini` |
+| Verification gain (with vs without simulation) | +4.28 pp, CI [+2.75, +5.94] |
+| Gate catch rate, twin-verified systems | 100% |
+| Gate catch rate, forged evidence, trusting gate | 63% |
