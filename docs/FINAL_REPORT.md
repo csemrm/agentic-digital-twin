@@ -17,6 +17,30 @@ Headline findings (real LLM, fault scenarios, 10 seeds):
 
 All findings are inside the simulation. The twin is also the world and the verifier, so there is no sim-to-real gap. See Limitations (section 9).
 
+### 1.1 Novelty and contributions
+
+The novelty is in the **verification loop, the gate, and the evaluation design**. It is not in the LLM: finding 4 above shows the LLM is not what produces the throughput gain. Novelty claims are relative to the three related works discussed below (ReAct, Xia et al. 2023, shielding) and are not a survey of the field.
+
+**Positioning.** Prior work treats the twin as a source of knowledge or treats safety as a constraint check. This project makes the twin a statistical verifier that every fix must pass before a person sees it.
+
+| Approach | What it does | Limit this project addresses |
+|---|---|---|
+| ReAct-style agents (Yao et al., ICLR 2023) | Reason and act with free-form tool calls | Plans are not tested before use |
+| LLM agents plus a digital twin (Xia et al., 2023) | The twin is a knowledge source the agents read to control equipment | The twin does not check that a proposed change improves output |
+| Shielding (Alshiekh et al., AAAI 2018) | Blocks actions that break a specification | A valid action can still lower throughput |
+| **This project** | Typed actions only, and the twin must prove a gain before a person sees the fix | See contributions below |
+
+**Contributions**
+
+1. **Twin as verifier, not knowledge source.** A candidate fix reaches the supervisor only if it passes a statistical test in the twin: 8 seeded replications paired by common random numbers with the unmodified line, mean gain >= 2%, one-sided paired t-test p < 0.05. This adds a performance check that a pure constraint filter cannot give (section 3.4). With real-LLM agents it removed ineffective fixes (0% vs 40% without it) and false alarms on the healthy line (0% vs 100%), for a paired gain of +4.28 pp (CI [+2.75, +5.94]) (section 7, RQ2).
+2. **Typed-action safety layer in front of the verifier.** Agents can only propose three constrained action types. Invalid proposals are rejected with a logged reason and never simulated or applied. Every system, baseline and the gate goes through the same validator, so comparisons are like for like (section 3.3).
+3. **Independent gate, tested against forged evidence.** A gate that trusts presented twin numbers falls from 100% to 63% catch rate when those numbers are forged. A gate that ignores the evidence and re-simulates on its own seeds (3000+) holds 100% in every system, at a cost of 2 x `n_reps` extra twin runs per review, and leaves the gain of twin-verified systems unchanged (section 6.7).
+4. **Evaluation where no step marks its own homework.** Four disjoint seed ranges (observe 1..N, Simulation agent 1000+, scoring 2000+, independent gate 3000+) so agents never see the seeds that score them. Six systems, including two strong non-LLM baselines (Theory-of-Constraints heuristic, exhaustive twin search) and two ablations, over 1,800 real-LLM pipeline runs with 95% CIs and paired bootstrap differences (section 5).
+5. **A stress harness for the human gate.** Bad recommendations (invalid and harmful-but-valid) are injected at a controlled rate, paired across systems, so gate catch rate can be measured per cause rather than assumed (section 6.6).
+6. **An honest negative result.** Verified multi-agent LLM supervision does not beat exhaustive twin search on this testbed (12.3% vs 17.7%, paired difference -5.35 pp, CI [-6.76, -3.95]), is statistically indistinguishable from a Theory-of-Constraints heuristic (13.5%), and shows no detectable diagnosis advantage over a single agent (RQ1, CI [-10, +20] pp) at about 2.7x the tokens. The strong baselines are what exposed this, and the report keeps it. What the LLM adds is a diagnosis and a readable explanation (4.30/5 vs 2.08 for `twin_search`, judge not yet human-validated) at about 3 LLM calls per run instead of about 496 twin simulations. The result also locates the bottleneck: the proposer's 5-candidate shortlist, not the twin, limits the multi-agent gain (section 7).
+
+**What is not claimed as novel.** SimPy discrete-event simulation, LangGraph orchestration, paired t-tests, Wilson and bootstrap CIs, and Theory-of-Constraints rules are all existing techniques used as-is. The result is a synthetic five-scenario study with a simulated supervisor and a twin that is also the world, so it says nothing yet about sim-to-real transfer (section 9).
+
 ---
 
 ## 2. Problem and research questions
