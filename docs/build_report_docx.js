@@ -24,7 +24,7 @@ const TITLE = "Agentic Digital Twin for Shop-Floor Performance";
 const SUBTITLE = "Final Project Report";
 const TEAM = ["Shukria Mahzooz", "Sarabjot Singh Saini", "Jaskaran Singh", "Prabhjot Singh Saini", "Md Mostafizur Rahman"];
 const AUTHOR = TEAM.join(", ");
-const DATE = "November 17, 2026";
+const DATE = "December 1, 2026";
 
 // ---------- inline markdown -> runs ----------
 function runs(text, base = {}) {
