@@ -1,8 +1,14 @@
 # Agentic Digital Twin for Shop-Floor Performance
 
-**Team:** Shukria Mahzooz, Sarabjot Singh Saini, Jaskaran Singh, Prabhjot Singh Saini, Md Mostafizur Rahman. Presentation sections (deck slides): Mahzooz 1-5 (problem, research questions, principle); Saini (Sarabjot) 6-10 (twin, pipeline, safety layer, novelty); Singh 11-15 (experiment design, RQ1, RQ2, evaluation); Saini (Prabhjot) 16-20 (human gate, baselines, novelty); Rahman 21-25 (dashboard, limitations, future work, conclusions).
-
 **Evaluation basis:** real large-language-model run using OpenAI `gpt-4.1-mini` (Chat Completions, JSON mode, default sampling), 10 observation seeds per cell, 6 systems, 5 scenarios, 6 experiment arms (1,800 pipeline runs and 2,244 gate reviews in total), generated 2026-11-15. This report is self-contained: every parameter, definition, table and figure needed to understand and assess the work is included in the document itself.
+
+---
+
+## Abstract
+
+A production supervisor needs fixes that are proven before they are applied. This project builds and evaluates a multi-agent large-language-model (LLM) system that supervises a simulated five-station production line. The system monitors the line, diagnoses the bottleneck, tests candidate fixes inside a SimPy digital twin using paired replications, and recommends a fix to a human supervisor only if the twin shows a statistically supported throughput gain. Six systems, including two strong non-LLM baselines, were compared across five scenarios and ten seeds with a real LLM (gpt-4.1-mini), and every fix was scored on independent replications. Simulating fixes before recommending them removed ineffective fixes (0% versus 40% without simulation) and false alarms on the healthy line (0% versus 100%), and raised throughput gain by 4.3 percentage points. A gate that trusts the evidence it is shown fell from a 100% to a 63% catch rate when the evidence was forged, whereas an independent, re-simulating gate held at 100%. The multi-agent design showed no detectable diagnosis advantage over a single agent, and exhaustive twin search achieved a higher throughput gain (17.7% versus 12.3%), so the contribution is the verification loop and the gate, not the LLM. All findings are simulation-only and do not measure behaviour on a real plant.
+
+**Keywords:** digital twin, multi-agent LLM systems, verification, human-in-the-loop, discrete-event simulation, shop-floor performance
 
 ---
 
@@ -29,9 +35,9 @@ The novelty is in the **verification loop, the gate, and the evaluation design**
 
 | Approach | What it does | Limit this project addresses |
 |---|---|---|
-| ReAct-style agents (Yao et al., ICLR 2023) | Reason and act with free-form tool calls | Plans are not tested before use |
-| LLM agents plus a digital twin (Xia et al., 2023) | The twin is a knowledge source the agents read to control equipment | The twin does not check that a proposed change improves output |
-| Shielding (Alshiekh et al., AAAI 2018) | Blocks actions that break a specification | A valid action can still lower throughput |
+| ReAct-style agents (Yao et al., 2023) [1] | Reason and act with free-form tool calls | Plans are not tested before use |
+| LLM agents plus a digital twin (Xia et al., 2023) [2] | The twin is a knowledge source the agents read to control equipment | The twin does not check that a proposed change improves output |
+| Shielding (Alshiekh et al., 2018) [3] | Blocks actions that break a specification | A valid action can still lower throughput |
 | **This project** | Typed actions only, and the twin must prove a gain before a person sees the fix | See contributions below |
 
 **Contributions**
@@ -44,6 +50,22 @@ The novelty is in the **verification loop, the gate, and the evaluation design**
 6. **An honest negative result.** Verified multi-agent LLM supervision does not beat exhaustive twin search on this testbed (12.3% vs 17.7%, paired difference -5.35 pp, CI [-6.76, -3.95]), is statistically indistinguishable from a Theory-of-Constraints heuristic (13.5%), and shows no detectable diagnosis advantage over a single agent (RQ1, CI [-10, +20] pp) at about 2.7x the tokens. The strong baselines are what exposed this, and the report keeps it. What the LLM adds is a diagnosis and a readable explanation (4.30/5 vs 2.08 for `twin_search`, judge not yet human-validated) at about 3 LLM calls per run instead of about 496 twin simulations. The result also locates the bottleneck: the proposer's 5-candidate shortlist, not the twin, limits the multi-agent gain (section 7).
 
 **What is not claimed as novel.** SimPy discrete-event simulation, LangGraph orchestration, paired t-tests, Wilson and bootstrap CIs, and Theory-of-Constraints rules are all existing techniques used as-is. The result is a synthetic five-scenario study with a simulated supervisor and a twin that is also the world, so it says nothing yet about sim-to-real transfer (section 9).
+
+---
+
+### 1.2 Related work
+
+**LLM agents.** ReAct [1] interleaves reasoning and acting so that a language model can use tools and revise its plan from observations. The Diagnosis role here follows the same pattern of reasoning over observations and revising after feedback, but its actions are restricted to a typed set instead of free-form tool calls.
+
+**LLM agents in production systems.** Xia et al. [2] build a digital-twin description of a modular production system and let LLM agents read it and control equipment through service interfaces. There the twin is a knowledge source for the agents. In this project the twin is a simulator that the agents must use to test each fix, and the question is how much that verification step improves the safety of what reaches the supervisor.
+
+**Safe action filtering.** Shielding [3] monitors the actions of a learning agent and intervenes when an action would violate a specification. The typed validator plays a similar role for constraint violations, and the twin test adds a performance check that a pure constraint filter cannot provide: an action can be valid and still lower throughput.
+
+**Digital twins and discrete-event simulation.** The digital-twin concept originates with Grieves and Vickers [4]. The twin is a discrete-event model in SimPy [9] of a serial line, checked against analytic capacity bounds and Little's law [6].
+
+**Classical bottleneck management.** The Theory of Constraints [5] gives simple rules for locating and relieving a constraint. They are implemented as a strong non-LLM baseline and prove competitive.
+
+**Evaluation methods.** Proportions are reported with Wilson intervals [7]. Explanation quality is scored by an LLM judge [8]; such judges have documented biases, so those scores are treated as indicative. The agent graph is built with LangGraph [10].
 
 ---
 
@@ -469,6 +491,21 @@ Exhaustive twin search gains more than the multi-agent system, so on this grid t
 ## 11. Conclusion
 
 Forcing every proposed change through a strict action schema, a paired-replication simulation and a human gate removed all invalid, harmful and ineffective recommendations and all false alarms in this study, at about three LLM calls per run. It did not make the LLM diagnose more accurately than a single agent, and a non-LLM exhaustive search found larger gains on this small line. The mechanism is therefore best understood as a safety and accountability layer around any proposer, strengthened by an independent verifier when evidence cannot be trusted. Confirming these properties on a real plant, with real supervisors, remains open.
+
+---
+
+## References
+
+1. S. Yao, J. Zhao, D. Yu, N. Du, I. Shafran, K. Narasimhan and Y. Cao, "ReAct: Synergizing Reasoning and Acting in Language Models," in *International Conference on Learning Representations (ICLR)*, 2023.
+2. Y. Xia et al., "Towards Autonomous System: Flexible Modular Production System Enhanced with Large Language Model Agents," arXiv:2304.14721, 2023.
+3. M. Alshiekh, R. Bloem, R. Ehlers, B. Könighofer, S. Niekum and U. Topcu, "Safe Reinforcement Learning via Shielding," in *Proceedings of the AAAI Conference on Artificial Intelligence*, vol. 32, no. 1, pp. 2669–2678, 2018.
+4. M. Grieves and J. Vickers, "Digital Twin: Mitigating Unpredictable, Undesirable Emergent Behavior in Complex Systems," in *Transdisciplinary Perspectives on Complex Systems*, Springer, 2017, pp. 85–113.
+5. E. M. Goldratt and J. Cox, *The Goal: A Process of Ongoing Improvement*, North River Press, 1984.
+6. J. D. C. Little, "A Proof for the Queuing Formula: L = λW," *Operations Research*, vol. 9, no. 3, pp. 383–387, 1961.
+7. E. B. Wilson, "Probable Inference, the Law of Succession, and Statistical Inference," *Journal of the American Statistical Association*, vol. 22, no. 158, pp. 209–212, 1927.
+8. L. Zheng et al., "Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena," in *Advances in Neural Information Processing Systems (NeurIPS), Datasets and Benchmarks Track*, 2023.
+9. SimPy: Discrete-Event Simulation for Python. https://simpy.readthedocs.io
+10. LangGraph. https://langchain-ai.github.io/langgraph/
 
 ---
 
